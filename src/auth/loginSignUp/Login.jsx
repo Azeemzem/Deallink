@@ -1,0 +1,210 @@
+import React, { useContext, useEffect, useState } from 'react'
+import loginLeft from '@/assets/images/loginLeft.png'
+import loginRight from '@/assets/images/loginRight.png'
+import dealLinkLogo from '@/assets/images/dealLinkLogo.png'
+import { useTranslation } from 'react-i18next'
+import UseDynamicNamespace from '../../components/useDynamicNamespace'
+import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router-dom'
+import { useMutation } from '@tanstack/react-query'
+import { loginMutation } from '@/api/services/AuthServices'
+import toast from 'react-hot-toast'
+import { useUserStore } from '@/store/useUserStore'
+import ClipLoader from 'react-spinners/ClipLoader'
+import { Eye, EyeOff } from 'lucide-react'
+import i18n from '@/utils/i18n'
+import dealLinkArbicName from '../../assets/svgs/dealLinkArbicName.svg'
+import dealLinkEnglishName from '../../assets/svgs/dealLinkEnglishName.svg'
+
+const Login = () => {
+  const ns = UseDynamicNamespace()
+  const { t } = useTranslation([ns, 'static'])
+  const { user, setUser, logout } = useUserStore()
+  const navigate = useNavigate()
+  const currentLang = i18n.language
+  const passwordRegex =
+    /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\[\]{};':"\\|,.<>\/?]).{6,}$/
+
+  const schema = z.object({
+    email: z.string().email('Invalid Email'),
+    password: z.string().min(6, 'Password should be at least 6 characters'),
+    // .regex(
+    //   passwordRegex,
+    //   'Password must contain one uppercase letter, one number, and one special character'
+    // ),
+  })
+  // console.log('The use is', user)
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setError,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(schema),
+    mode: 'onTouched',
+  })
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: loginMutation,
+    onSuccess: (response) => {
+      setUser(response?.payload)
+      localStorage.setItem('token', response?.payload?.accessToken)
+      setTimeout(() => {
+        if (response.payload.user?.role_id === 1) {
+          navigate('/admin/dashboard')
+        } else if (response.payload.user?.role_id === 2) {
+          navigate('/user/dashboard')
+        }
+      }, 100)
+    },
+    onError: (response) => {
+      toast.error(response.message || 'Login failed')
+    },
+  })
+
+  const onLoginSubmit = async (data) => {
+    try {
+      const res = await toast.promise(mutateAsync(data), {
+        loading: t('Signing you in...'),
+        success: t('Loggedin successful!'),
+      })
+    } catch (error) {
+      console.error('Login error:', error)
+    }
+  }
+
+  const [ispassword, setIsPassword] = useState(true)
+  const togglePassword = () => {
+    setIsPassword((a) => !a)
+  }
+
+  return (
+    <div className='relative min-h-screen overflow-hidden  md:px-[49px]  py-[29px] bg-gray-50 flex items-center justify-center '>
+      <img
+        src={loginLeft}
+        alt='Decor Left'
+        className='hidden md:block max-w-[424px] max-h-[315px]  absolute -left-[10px] bottom-0 h-full  object-contain pointer-events-none z-0'
+      />
+
+      {/* Right Background Image */}
+      <img
+        src={loginRight}
+        alt='img'
+        className='hidden md:block max-w-[424px] max-h-[315px] absolute -right-[10px] top-0 h-full w-auto object-contain pointer-events-none z-0'
+      />
+
+      {/* Form Container */}
+      <div className='relative z-10 max-w-2xl min-h-[90vh] bg-white min-w-[80%] lg:min-w-[49.86%] shadow-lg px-[30px] lg:px-[49px] py-[30px] rounded-2xl '>
+        {/* Logo */}
+        <div className='flex justify-center mb-[5px]'>
+          <img
+            src={currentLang === 'ar' ? dealLinkArbicName : dealLinkEnglishName}
+            alt='DealLink'
+            className='h-10'
+          />
+        </div>
+
+        <h2 className='text-center kumbh_sans_bold text-gray-800 mb-[30px]'>
+          {t('Login to your Account')}
+        </h2>
+
+        <form
+          onSubmit={handleSubmit(onLoginSubmit)}
+          className='flex flex-col gap-[20px]'
+        >
+          <div className='flex-1'>
+            <label className='block kumbh_sans_sami_bold  text-[#323232]'>
+              {t('Email Address')}
+            </label>
+            <input
+              type='email'
+              {...register('email', { required: true })}
+              placeholder='Enter your email address'
+              className='w-full mt-1 px-4 Inter_normal py-[19px] border rounded-full focus:outline-none focus:ring-2 focus:ring-orange-400'
+            />
+            {errors.email && (
+              <div style={{ color: 'red' }}>{errors.email.message}</div>
+            )}
+          </div>
+
+          <div className='flex flex-col md:flex-row gap-[20px]'>
+            <div className='flex-1 relative'>
+              <label className='block kumbh_sans_sami_bold  text-[#323232]'>
+                {t('Password')}
+              </label>
+              <input
+                type={`${ispassword ? 'password' : 'text'}`}
+                {...register('password', { required: true })}
+                placeholder='********'
+                autoComplete='current-password'
+                className='w-full  mt-1 px-4 pr-10 Inter_normal py-[19px] border rounded-full focus:outline-none focus:ring-2 focus:ring-orange-400'
+              />
+              {ispassword ? (
+                <EyeOff
+                  onClick={togglePassword}
+                  className=' w-5 h-5 cursor-pointer absolute right-5 top-[45px]'
+                />
+              ) : (
+                <Eye
+                  onClick={togglePassword}
+                  className=' w-5 h-5  cursor-pointer absolute right-5 top-[45px]'
+                />
+              )}
+              {errors.password && (
+                <div style={{ color: 'red' }}>{errors.password.message}</div>
+              )}
+            </div>
+          </div>
+
+          <div className='flex items-center justify-between -mt-[5px]'>
+            <div className='flex gap-[10px] items-center justify-around'>
+              <input
+                type='checkbox'
+                id='terms'
+                className='mr-2 w-4 h-4 text-orange-600'
+              />
+              <span className='Inter_normal_bold'>{t('Remember me')} </span>
+            </div>
+            <label
+              htmlFor='terms'
+              className='text-sm Inter_normal_bold text-[#323232]'
+            >
+              <a href='/forgot-password' className='text-[#0069C1]'>
+                {t('Forgot Password')}
+              </a>
+            </label>
+          </div>
+
+          <div className='flex justify-between items-center mt-[15px]'>
+            <button
+              type='submit'
+              disabled={isPending}
+              className='bg-gradient-to-r w-full poppins_normal_bold cursor-pointer from-orange-400 to-orange-500 text-white px-8 py-[19px] rounded-full shadow hover:from-orange-500 hover:to-orange-600 transition'
+            >
+              {isPending ? (
+                <>
+                  <ClipLoader size={16} color='#fff' className='mr-2' />
+                  {t('Signing you in...')}
+                </>
+              ) : (
+                t('Login')
+              )}
+            </button>
+          </div>
+
+          <p className='text-sm text-center text-gray-600 mt-[15px]'>
+            {t("Don't have an account?")}
+            <a href='/register' className='text-orange-400 ml-2 '>
+              {t('Create an account')}
+            </a>
+          </p>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+export default Login
